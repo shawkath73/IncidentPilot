@@ -1,0 +1,6 @@
+fastapi>=0.115
+uvicorn>=0.30
+boto3>=1.35
+moto[s3,ec2]>=5.0
+google-genai>=1.0
+psycopg[binary]>=3.2

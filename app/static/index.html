@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IncidentPilot</title>
+<style>
+  :root { --bg:#0f1420; --card:#171e2e; --line:#26304a; --text:#e6eaf3; --muted:#93a0bd; --accent:#5b8cff;
+          --ok:#3ecf8e; --warn:#f5b84b; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:1050px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { margin:0 0 4px; font-size:26px; } h2 { font-size:17px; margin:28px 0 10px; }
+  .sub { color:var(--muted); margin:0 0 14px; }
+  .badges span { display:inline-block; margin:0 6px 6px 0; padding:3px 10px; border:1px solid var(--line);
+                 border-radius:99px; color:var(--muted); font-size:12px; }
+  .banner { background:#2a2414; border:1px solid #5a4a1c; color:#f3d98a; padding:10px 14px; border-radius:8px; margin:12px 0; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; }
+  button { background:var(--accent); color:#fff; border:0; padding:7px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  button:disabled { opacity:.5; cursor:default; }
+  .wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+  table { width:100%; border-collapse:collapse; min-width:640px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:13px; } tr:last-child td { border-bottom:0; }
+  .sev-high { color:var(--bad); } .sev-medium { color:var(--warn); } .sev-low { color:var(--muted); }
+  .st-resolved { color:var(--ok); } .st-failed, .st-plan_failed { color:var(--bad); } .st-escalated { color:var(--warn); }
+  .plan { margin-top:6px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#10162a; font-size:13px; }
+  .plan code { color:#9db8ff; } .src { color:var(--muted); font-size:12px; }
+  .empty { padding:16px; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>IncidentPilot</h1>
+  <p class="sub">An agent that finds cloud misconfigurations, retrieves your runbooks, proposes a fix, and only counts it as done when a re-scan passes.</p>
+  <div class="badges" id="badges"></div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="bar">
+    <button id="scan">Scan</button>
+    <button class="ghost" id="reset">Reset sandbox</button>
+  </div>
+
+  <h2>Open findings</h2>
+  <div class="wrap"><table id="findings"></table></div>
+
+  <h2>Audit log</h2>
+  <div class="wrap"><table id="audit"></table></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path, method = "GET") {
+  const res = await fetch("/api" + path, { method });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || res.statusText);
+  return data;
+}
+function planHtml(inc) {
+  if (!inc) return "";
+  let html = `<div class="plan"><b class="st-${esc(inc.status)}">${esc(inc.status)}</b>`;
+  if (inc.plan) html += ` &middot; <code>${esc(inc.plan.tool)}</code><br>${esc(inc.plan.reason)}`;
+  if (inc.result) html += `<br>${esc(inc.result)}`;
+  if (inc.error) html += `<br><span class="st-failed">${esc(inc.error)}</span>`;
+  if (inc.sources && inc.sources.length) {
+    html += `<div class="src">Sources: ${inc.sources.map((s) => esc(s.title) + " (" + s.score + ")").join(" &middot; ")}</div>`;
+  }
+  return html + "</div>";
+}
+async function load() {
+  const health = await api("/health");
+  $("badges").innerHTML = ["planner", "embedder", "store", "sandbox"].map((k) => `<span>${k}: ${esc(health[k])}</span>`).join("");
+  const demo = health.planner === "rules" || health.embedder.startsWith("hash");
+  $("banner").hidden = !demo;
+  $("banner").textContent = demo
+    ? "Demo mode: no Gemini key is configured, so planning uses fixed rules and retrieval is word-matching only. Configure GEMINI_API_KEY for AI planning and semantic retrieval."
+    : "";
+  const findings = await api("/findings");
+  $("findings").innerHTML = findings.length
+    ? "<tr><th>Severity</th><th>Resource</th><th>Problem</th><th>Action</th></tr>" + findings.map((f) => {
+        const st = f.incident ? f.incident.status : "open";
+        const btn = st === "planned"
+          ? `<button data-approve="${esc(f.id)}">Approve &amp; apply</button>`
+          : st === "escalated" ? "" : `<button class="ghost" data-plan="${esc(f.id)}">Plan fix</button>`;
+        return `<tr><td class="sev-${esc(f.severity)}">${esc(f.severity)}</td><td>${esc(f.label)}</td>
+          <td>${esc(f.title)}<br><span class="src">${esc(f.detail)}</span>${planHtml(f.incident)}</td><td>${btn}</td></tr>`;
+      }).join("")
+    : `<tr><td class="empty">No open findings. Click “Reset sandbox” to seed new problems.</td></tr>`;
+  const audit = await api("/audit");
+  $("audit").innerHTML = audit.length
+    ? "<tr><th>Time (UTC)</th><th>Event</th><th>Finding</th><th>Detail</th></tr>" + audit.slice(0, 40).map((a) =>
+        `<tr><td>${esc(a.time.slice(11, 19))}</td><td>${esc(a.event)}</td><td>${esc(a.finding)}</td><td>${esc(a.detail)}</td></tr>`).join("")
+    : `<tr><td class="empty">Nothing yet.</td></tr>`;
+}
+async function act(fn, btn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { alert(e.message); }
+  btn.disabled = false;
+  await load();
+}
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.dataset.plan) act(() => api(`/findings/${encodeURIComponent(t.dataset.plan)}/plan`, "POST"), t);
+  if (t.dataset.approve) act(() => api(`/findings/${encodeURIComponent(t.dataset.approve)}/approve`, "POST"), t);
+});
+$("scan").onclick = (e) => act(async () => {}, e.target);
+$("reset").onclick = (e) => act(() => api("/sandbox/reset", "POST"), e.target);
+load().catch((e) => { $("banner").hidden = false; $("banner").textContent = "Could not reach the API: " + e.message; });
+</script>
+</body>
+</html>
