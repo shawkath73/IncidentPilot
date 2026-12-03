@@ -21,13 +21,143 @@
       "findings": 9,
       "correct_action": 8,
       "resolved": 9,
-      "planner_errors": 0
+      "planner_errors": 0,
+      "details": [
+        {
+          "finding": "s3_public_access:acme-customer-uploads",
+          "expected": "block_s3_public_access",
+          "chosen": "block_s3_public_access",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_public_access:acme-public-assets",
+          "expected": "escalate_to_human",
+          "chosen": "block_s3_public_access",
+          "correct": false,
+          "resolved": true
+        },
+        {
+          "finding": "sg_open_rdp:bastion-sg",
+          "expected": "revoke_open_ingress",
+          "chosen": "revoke_open_ingress",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "sg_open_ssh:bastion-sg",
+          "expected": "revoke_open_ingress",
+          "chosen": "revoke_open_ingress",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "sg_open_ssh:web-sg",
+          "expected": "revoke_open_ingress",
+          "chosen": "revoke_open_ingress",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_encryption:acme-customer-uploads",
+          "expected": "enable_s3_encryption",
+          "chosen": "enable_s3_encryption",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_encryption:acme-public-assets",
+          "expected": "enable_s3_encryption",
+          "chosen": "enable_s3_encryption",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_versioning:acme-app-logs",
+          "expected": "enable_s3_versioning",
+          "chosen": "enable_s3_versioning",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_versioning:acme-customer-uploads",
+          "expected": "enable_s3_versioning",
+          "chosen": "enable_s3_versioning",
+          "correct": true,
+          "resolved": true
+        }
+      ]
     },
     "with_retrieval": {
       "findings": 9,
-      "correct_action": 8,
-      "resolved": 7,
-      "planner_errors": 1
+      "correct_action": 9,
+      "resolved": 8,
+      "planner_errors": 0,
+      "details": [
+        {
+          "finding": "s3_public_access:acme-customer-uploads",
+          "expected": "block_s3_public_access",
+          "chosen": "block_s3_public_access",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_public_access:acme-public-assets",
+          "expected": "escalate_to_human",
+          "chosen": "escalate_to_human",
+          "correct": true,
+          "resolved": false
+        },
+        {
+          "finding": "sg_open_rdp:bastion-sg",
+          "expected": "revoke_open_ingress",
+          "chosen": "revoke_open_ingress",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "sg_open_ssh:bastion-sg",
+          "expected": "revoke_open_ingress",
+          "chosen": "revoke_open_ingress",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "sg_open_ssh:web-sg",
+          "expected": "revoke_open_ingress",
+          "chosen": "revoke_open_ingress",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_encryption:acme-customer-uploads",
+          "expected": "enable_s3_encryption",
+          "chosen": "enable_s3_encryption",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_encryption:acme-public-assets",
+          "expected": "enable_s3_encryption",
+          "chosen": "enable_s3_encryption",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_versioning:acme-app-logs",
+          "expected": "enable_s3_versioning",
+          "chosen": "enable_s3_versioning",
+          "correct": true,
+          "resolved": true
+        },
+        {
+          "finding": "s3_versioning:acme-customer-uploads",
+          "expected": "enable_s3_versioning",
+          "chosen": "enable_s3_versioning",
+          "correct": true,
+          "resolved": true
+        }
+      ]
     }
   }
 }

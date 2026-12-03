@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import time
 from pathlib import Path
 
 from app import scanner, tools
@@ -54,6 +56,8 @@ QUERIES: list[tuple[str, set[str]]] = [
     ("old credentials need to be rotated", {"runbook-iam-access-key-rotation"}),
 ]
 
+PAUSE = 0.0  # seconds to wait between model calls (set with --pause)
+
 EXPECTED_EXCEPTIONS = {("s3_public_access", "acme-public-assets"): "escalate_to_human"}
 
 
@@ -65,6 +69,7 @@ def retrieval_metrics(rank_fn) -> dict:
     hit1 = hit3 = rr = 0.0
     for query, relevant in QUERIES:
         ranked = rank_fn(query)
+        time.sleep(PAUSE)
         ids = [r for r in ranked if r in DOC_IDS]
         hit1 += bool(ids[:1] and ids[0] in relevant)
         hit3 += any(i in relevant for i in ids[:3])
@@ -78,19 +83,29 @@ def run_remediation(settings: Settings, kb: KnowledgeBase | None) -> dict:
     sandbox.start()
     try:
         correct = resolved = errors = total = 0
+        details = []
         for finding in scanner.scan(sandbox):
             total += 1
+            time.sleep(PAUSE)
+            want = expected_tool(finding)
+            time.sleep(float(os.getenv("EVAL_DELAY_SECONDS", "2")))  # stay under free-tier rate limits
             docs = kb.search(f"{finding.title}. {finding.detail}", k=4) if kb else []
             try:
                 plan = planner.plan(finding, docs)
                 tools.validate(finding, plan.tool, plan.args)
-            except Exception:  # noqa: BLE001 - count any planner failure as an error
+            except Exception as exc:  # noqa: BLE001 - count any planner failure as an error
                 errors += 1
+                details.append({"finding": f"{finding.check}:{finding.label}", "expected": want,
+                                "chosen": None, "error": f"{type(exc).__name__}: {exc}"[:300]})
                 continue
-            correct += plan.tool == expected_tool(finding)
+            correct += plan.tool == want
             _, changed = tools.execute(sandbox, finding, plan.tool, plan.args)
-            resolved += changed and scanner.is_compliant(sandbox, finding)
-        return {"findings": total, "correct_action": correct, "resolved": resolved, "planner_errors": errors}
+            ok = bool(changed and scanner.is_compliant(sandbox, finding))
+            resolved += ok
+            details.append({"finding": f"{finding.check}:{finding.label}", "expected": want,
+                            "chosen": plan.tool, "correct": plan.tool == want, "resolved": ok})
+        return {"findings": total, "correct_action": correct, "resolved": resolved,
+                "planner_errors": errors, "details": details}
     finally:
         sandbox.stop()
 
@@ -98,7 +113,11 @@ def run_remediation(settings: Settings, kb: KnowledgeBase | None) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="results/eval.json")
+    parser.add_argument("--pause", type=float, default=0.0,
+                        help="seconds to wait between model calls (use 4 if you hit rate limits)")
     args = parser.parse_args()
+    global PAUSE
+    PAUSE = args.pause
     settings = Settings.from_env()
     embedder = build_embedder(settings)
     kb = KnowledgeBase(DOCS, embedder, MemoryStore())

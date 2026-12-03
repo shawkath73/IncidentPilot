@@ -9,6 +9,7 @@ from typing import Protocol
 
 from .config import Settings
 from .knowledge import DOCS, Doc
+from .retry import call_with_retries
 
 TOKEN = re.compile(r"[a-z0-9]+")
 STOP = {"the", "a", "an", "of", "to", "in", "and", "or", "is", "are", "for", "on", "we", "it", "can",
@@ -70,9 +71,10 @@ class GeminiEmbedder:
 
         vectors: list[list[float]] = []
         for i in range(0, len(texts), 50):
-            resp = self._client.models.embed_content(
-                model=self.model, contents=texts[i:i + 50],
-                config=types.EmbedContentConfig(output_dimensionality=self.dim))
+            batch = texts[i:i + 50]
+            resp = call_with_retries(lambda batch=batch: self._client.models.embed_content(
+                model=self.model, contents=batch,
+                config=types.EmbedContentConfig(output_dimensionality=self.dim)))
             vectors += [_normalize(list(e.values)) for e in resp.embeddings]
         return vectors
 

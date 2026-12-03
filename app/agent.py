@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from .config import Settings
+from .retry import call_with_retries
 from .scanner import Finding
 from .tools import TOOLS, catalog
 
@@ -96,9 +97,9 @@ def gemini_generate(settings: Settings) -> Callable[[str], str]:
 
         if client is None:
             client = genai.Client(api_key=settings.gemini_api_key)
-        resp = client.models.generate_content(
+        resp = call_with_retries(lambda: client.models.generate_content(
             model=settings.gemini_model, contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0))
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0)))
         return resp.text or ""
 
     return generate
