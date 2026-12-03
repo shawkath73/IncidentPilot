@@ -1,5 +1,7 @@
 # IncidentPilot
 
+![screenshot](docs/screenshot.jpeg)
+
 An agent that finds cloud misconfigurations, retrieves the matching runbooks and policies (RAG), proposes
 one fix, waits for a human to approve it, applies it, and **only counts it as resolved when a deterministic
 re-scan passes**. The model proposes; the checks decide.
@@ -7,7 +9,7 @@ re-scan passes**. The model proposes; the checks decide.
 > The AWS account is **simulated** with [moto](https://github.com/getmoto/moto), running in-process with
 > fake credentials. Nothing here can touch a real AWS account.
 
-**Live demo:** _add your URL_ · **Stack:** FastAPI, boto3 + moto, Gemini, Postgres + pgvector, Docker, Render
+**Live demo:**[Live link](https://incidentpilot-gl0j.onrender.com/) · **Stack:** FastAPI, boto3 + moto, Gemini, Postgres + pgvector, Docker, Render
 
 ## How it works
 
@@ -72,6 +74,20 @@ GEMINI_API_KEY=... python -m evaluation.run_eval     # writes results/eval.json
 
 Compares keyword vs vector retrieval (hit@1, hit@3, MRR on 20 labelled queries) and remediation with and
 without retrieval (correct action, resolved after re-scan). Offline runs print a warning and should not be quoted.
+
+### Results
+
+Run with: planner `gemini-2.5-flash`, embeddings `gemini-embedding-001`, 20 labelled queries, 9 seeded findings.
+
+| Retrieval | hit@1 | hit@3 | MRR |
+| --- | ---: | ---: | ---: |
+| Keyword baseline | 0.95 | 1.00 | 0.975 |
+| Vector search | 0.90 | 1.00 | 0.950 |
+
+| Remediation | Correct action | Resolved after re-scan | Planner errors |
+| --- | ---: | ---: | ---: |
+| Without retrieval | 8 / 9 | 9 / 9 | 0 |
+| With retrieval | 8 / 9 | 7 / 9 | 1 |
 
 ## Known limitations
 

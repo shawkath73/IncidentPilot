@@ -1,0 +1,33 @@
+{
+  "mode": {
+    "planner": "gemini",
+    "embedder": "gemini-embedding-001"
+  },
+  "queries": 20,
+  "retrieval": {
+    "keyword_baseline": {
+      "hit@1": 0.95,
+      "hit@3": 1.0,
+      "mrr": 0.975
+    },
+    "vector_search": {
+      "hit@1": 0.9,
+      "hit@3": 1.0,
+      "mrr": 0.95
+    }
+  },
+  "remediation": {
+    "without_retrieval": {
+      "findings": 9,
+      "correct_action": 8,
+      "resolved": 9,
+      "planner_errors": 0
+    },
+    "with_retrieval": {
+      "findings": 9,
+      "correct_action": 8,
+      "resolved": 7,
+      "planner_errors": 1
+    }
+  }
+}
